@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { navItems } from './navItems.js'
 
 function LogoMark({ className }) {
@@ -22,6 +22,14 @@ function LogoMark({ className }) {
 
 export default function Sidebar({ collapsed }) {
   const visibleItems = navItems.filter((item) => !item.hidden)
+  const { pathname } = useLocation()
+
+  // Of the visible items whose path matches the URL, pick the longest (most specific) one.
+  // /blocks/data -> "Data Block" wins over "Blocks"
+  // /blocks/new  -> "Create Block" is hidden, so "Blocks" stays active
+  const activeTo = visibleItems
+    .filter(({ to, end }) => (end ? pathname === to : pathname.startsWith(to)))
+    .sort((a, b) => b.to.length - a.to.length)[0]?.to
 
   return (
     <aside
@@ -44,19 +52,18 @@ export default function Sidebar({ collapsed }) {
 
       {/*  Navigation links  */}
       <nav aria-label="Main" className="flex flex-col gap-1">
-        {visibleItems.map(({ label, to, icon: Icon, end }) => (
-          <NavLink
+        {visibleItems.map(({ label, to, icon: Icon }) => (
+          <Link
             key={to}
             to={to}
-            end={end}
             title={collapsed ? label : undefined}
             aria-label={collapsed ? label : undefined}
-
-            className={({ isActive }) => `
+            aria-current={activeTo === to ? 'page' : undefined}
+            className={`
               flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors
               ${collapsed ? 'justify-center' : ''}
               ${
-                isActive
+                activeTo === to
                   ? 'bg-active font-semibold text-active-ink' // selected: tinted background
                   : 'font-medium text-nav hover:bg-hover'     // normal: grey, highlights on hover
               }
@@ -65,7 +72,7 @@ export default function Sidebar({ collapsed }) {
             <Icon className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
             {/* Label only when expanded */}
             {!collapsed && <span>{label}</span>}
-          </NavLink>
+          </Link>
         ))}
       </nav>
 

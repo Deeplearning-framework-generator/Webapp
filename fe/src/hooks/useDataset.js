@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { modalityOf } from "../data/modalities";
 
+
 const SAMPLE_COUNT = 8;
 const EMPTY_TABLE = { columns: [], rows: [] };
 
@@ -86,7 +87,7 @@ function folderParts(file) {
   return (file.webkitRelativePath || "").split("/").slice(0, -1);
 }
 
-function splitOf(file) {
+export function splitOf(file) {
   for (const part of folderParts(file)) {
     const split = SPLIT_NAMES[part.toLowerCase()];
     if (split) return split;
@@ -96,7 +97,7 @@ function splitOf(file) {
 
 // The folder the file sits in is its label, unless that folder is the picked
 // folder itself or a split folder like "train".
-function labelOf(file) {
+export function labelOf(file) {
   const parts = folderParts(file);
   if (parts.length < 2) return null;
   const parent = parts[parts.length - 1];
@@ -137,3 +138,5 @@ async function readCsvPreview(file, maxRows = 8) {
     rows: rest.slice(0, maxRows).map((line) => line.split(sep)),
   };
 }
+
+
