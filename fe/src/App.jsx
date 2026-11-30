@@ -17,6 +17,8 @@ export default function App() {
           <Route path="blocks" element={<BlocksPage />} />
           <Route path="blocks/new" element={<CreateBlock />} />
           <Route path="blocks/data" element={<DataBlock />} />
+          <Route path="data" element={<DataBlock />} />
+
         </Route>
 
         {/*
