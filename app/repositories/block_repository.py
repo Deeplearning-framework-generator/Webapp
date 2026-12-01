@@ -1,15 +1,37 @@
-from __future__ import annotations
+# from __future__ import annotations
 
+from sqlite3 import IntegrityError
 from typing import Annotated
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
 from app.models.block import Block, BlockVersion
 from app.repositories.base import BaseRepository
-from app.schemas.block import BlockCreate, BlockFilter
+from app.schemas.block import BlockDto
+from app.schemas.common.page import PAGE_SIZE
+# from app.schemas.block import BlockCreate, BlockFilter
 
+class BlockVersionRepository(BaseRepository[BlockVersion]):
+    def __init__(self, db: Annotated[Session, Depends(get_db)]):
+        super().__init__(db, BlockVersion)
+    
+    def get_latest(self, block_id: int) -> BlockVersion | None:
+        stmt = (
+            select(BlockVersion)
+            .where(BlockVersion.block_id == block_id)
+            .order_by(BlockVersion.version.desc())
+        )
+        return self.db.scalars(stmt).first()
+    
+    def get_latest_version_number(self, block_id: int) -> int:
+        current = self.db.scalar(
+            select(func.max(BlockVersion.version)).where(BlockVersion.block_id == block_id)
+        )
+        return current if current is not None else 0
+    
 
 class BlockRepository(BaseRepository[Block]):
     def __init__(self, db: Annotated[Session, Depends(get_db)]):
@@ -22,141 +44,86 @@ class BlockRepository(BaseRepository[Block]):
             .order_by(BlockVersion.version.desc())
             .first()
         )
+    
+    def _with_children(self, stmt):
+        return stmt.options(selectinload(Block.versions).selectinload(BlockVersion.links))
 
-    def count_block_list(self, filters: BlockFilter | None = None) -> int:
+
+    def count_block_list(self, filter: BlockDto | None = None) -> int:
         stmt = select(func.count(Block.id)).where(Block.delete_date.is_(None))
-        stmt = self._apply_filters(stmt, filters)
+        stmt = self._apply_filters(stmt, filter)
         return self.db.scalar(stmt) or 0
 
     def search_block_list(
-        self, filters: BlockFilter | None, offset: int = 0, limit: int = 12
+        self, filter: BlockDto | None, offset: int = 0, limit: int = PAGE_SIZE
     ) -> list[Block]:
-        stmt = (
-            select(Block)
-            .options(joinedload(Block.versions))
-            .where(Block.delete_date.is_(None))
-        )
-        stmt = self._apply_filters(stmt, filters)
+        stmt = select(Block).where(Block.delete_date.is_(None))
+        stmt = self._apply_filters(stmt, filter)
+        stmt = stmt.order_by(Block.name, Block.id).offset(offset).limit(limit)
+        return list(self.db.scalars(stmt))
 
-        # Apply sorting: Default to newest first (id DESC)
-        if filters and filters.sort == "name":
-            stmt = stmt.order_by(Block.name.asc())
-        elif filters and filters.sort == "oldest":
-            stmt = stmt.order_by(Block.id.asc())
-        else:
-            stmt = stmt.order_by(Block.id.desc())
-
-        stmt = stmt.offset(offset).limit(limit)
-        return list(self.db.scalars(stmt).unique())
-
-    def _apply_filters(self, stmt, filters: BlockFilter | None):
-        if not filters:
+    def _apply_filters(self, stmt, filter: BlockDto | None):
+        if not filter:
             return stmt
 
         # Category filter (mapped to Block.type)
-        cat = filters.category or filters.kind
-        if cat and cat.upper() != "ALL":
-            cat_upper = cat.upper()
-            stmt = stmt.where(
-                or_(
-                    func.upper(Block.type) == cat_upper,
-                    func.upper(Block.type).like(f"%{cat_upper}%")
-                )
-            )
+        # cat = filters.category or filters.kind
+        # if cat and cat.upper() != "ALL":
+        #     cat_upper = cat.upper()
+        #     stmt = stmt.where(
+        #         or_(
+        #             func.upper(Block.type) == cat_upper,
+        #             func.upper(Block.type).like(f"%{cat_upper}%")
+        #         )
+        #     )
 
-        # Modality filter
-        if filters.modality and filters.modality.upper() != "ALL":
-            mod_val = filters.modality.lower()
-            stmt = stmt.where(
-                or_(
-                    func.lower(Block.modality) == mod_val,
-                    func.lower(Block.modality).like(f"%{mod_val}%")
-                )
-            )
+        # # Modality filter
+        # if filters.modality and filters.modality.upper() != "ALL":
+        #     mod_val = filters.modality.lower()
+        #     stmt = stmt.where(
+        #         or_(
+        #             func.lower(Block.modality) == mod_val,
+        #             func.lower(Block.modality).like(f"%{mod_val}%")
+        #         )
+        #     )
 
         # Search query
-        if filters.q and filters.q.strip():
-            query_str = f"%{filters.q.strip().lower()}%"
+        if filter.name and filter.name.strip():
+            query_str = f"%{filter.name.strip().lower()}%"
             stmt = stmt.where(
-                or_(
-                    func.lower(Block.name).ilike(query_str),
-                    func.lower(Block.type).ilike(query_str),
-                    func.lower(Block.registry_name).ilike(query_str),
-                    func.lower(Block.modality).ilike(query_str),
-                )
+                func.lower(Block.name).ilike(query_str)
             )
 
         return stmt
-
-    def save(self, block_create: BlockCreate) -> Block:
-        # Determine stored type
-        b_type = (block_create.category or "LAYER").upper()
-        if block_create.base_class and block_create.base_class not in {"object", "nn.Module"}:
-            b_type = block_create.category.upper()
-
-        existing_block: Block | None = None
-        if block_create.replace_existing:
-            if block_create.existing_block_id:
-                existing_block = self.db.query(Block).filter(Block.id == block_create.existing_block_id, Block.delete_date.is_(None)).first()
-            if not existing_block and block_create.name:
-                clean_name = block_create.name.strip().lower()
-                existing_block = (
-                    self.db.query(Block)
-                    .filter(func.lower(Block.name) == clean_name, Block.delete_date.is_(None))
-                    .order_by(Block.id.desc())
-                    .first()
-                )
-
-        if existing_block:
-            # Update existing block metadata
-            existing_block.update_date = func.now()
-            if block_create.modality and block_create.modality != "All":
-                existing_block.modality = block_create.modality
-            if b_type:
-                existing_block.type = b_type
-
-            # Calculate next integer version number
-            max_v = max([v.version for v in existing_block.versions], default=0)
-            next_version_num = max(1, max_v + 1)
-
-            new_version = BlockVersion(
-                block_id=existing_block.id,
-                version=next_version_num,
-                code=block_create.code,
-                params=[p.model_dump() for p in block_create.params] if block_create.params else [],
-                inputs=block_create.inputs or [],
-                outputs=block_create.outputs or [],
-                create_date=func.now(),
+    
+    def get_by_name_and_registry(self, name: str, registry_name: str) -> Block | None:
+        stmt = (
+            select(Block)
+            .where(
+                Block.registry_name == registry_name,
+                Block.name == name,
+                Block.delete_date.is_(None),
             )
-            existing_block.versions.insert(0, new_version)
-            self.db.add(new_version)
-            self.db.commit()
-            self.db.refresh(existing_block)
-            return existing_block
-
-        # Otherwise, create new Block
-        block = Block(
-            name=block_create.name,
-            registry_name=block_create.registry_name or block_create.name.lower().replace(" ", "_"),
-            type=b_type,
-            modality=block_create.modality or "All",
-            create_date=func.now(),
+            .options(selectinload(Block.versions))
         )
+        return self.db.scalars(stmt).first()
 
-        version = BlockVersion(
-            version=1,
-            code=block_create.code,
-            params=[p.model_dump() for p in block_create.params] if block_create.params else [],
-            inputs=block_create.inputs or [],
-            outputs=block_create.outputs or [],
-            create_date=func.now(),
+    def get_with_versions(self, block_id: int) -> Block | None:
+        stmt = select(Block).where(Block.id == block_id, Block.delete_date.is_(None))
+        return self.db.scalars(self._with_children(stmt)).first()
+
+    def get_by_version_id(self, version_id: int) -> Block | None:
+        stmt = (
+            select(Block)
+            .join(BlockVersion, BlockVersion.block_id == Block.id)
+            .where(BlockVersion.id == version_id, Block.delete_date.is_(None))
         )
-        block.versions.append(version)
+        return self.db.scalars(self._with_children(stmt)).first()
 
+    def save(self, block: Block) -> Block:
         self.db.add(block)
         self.db.commit()
-        self.db.refresh(block)
-        return block
+        return self.get_with_versions(block.id)
 
     def get_category_counts(self) -> dict[str, int]:
         categories = ["DATA", "LAYER", "MERGE", "LOSS", "CALLBACK"]

@@ -3,8 +3,6 @@ cors_origins:
 data_source:
   host: localhost
   drivername: postgresql+psycopg2
-  username: username
-  password: password
   port: 5432
-  database: database_name
+  database: df
   pool_size: 5

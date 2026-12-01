@@ -4,15 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
-from app.schemas.block import (
-    BlockCreate,
-    BlockDto,
-    BlockFilter,
-    BlockParsedResponse,
-    CodeUploadRequest,
-)
+from app.schemas.block import BlockDto
 from app.schemas.common.page import PageParams, PageWrapper
-from app.schemas.type import TypeDto
 from app.services.block_service import BlockService
 
 router = APIRouter(prefix="/blocks", tags=["blocks"])
@@ -22,15 +15,19 @@ router = APIRouter(prefix="/blocks", tags=["blocks"])
 def ping():
     return {"ok": True}
 
+def block_filter(name: str | None = None) -> BlockDto:
+    # model_construct skips validation on purpose: BlockDto.name has an identifier
+    # pattern, so a partial search like "res net" or "conv-" would otherwise 422
+    return BlockDto.model_construct(name=name)
 
 @router.get("", response_model=PageWrapper[BlockDto])
 def get_block_list(
     service: Annotated[BlockService, Depends()],
-    filters: Annotated[BlockFilter, Depends()],
+    filters: Annotated[BlockDto, Depends(block_filter)],
     page_params: Annotated[PageParams, Depends()],
 ) -> PageWrapper[BlockDto]:
     """Retrieve paginated and filtered list of blocks."""
-    return service.getBlockList(filters, page_params)
+    return service.get_block_list(filters, page_params)
 
 
 @router.get("/counts")
@@ -68,39 +65,30 @@ async def upload_python_file(
     )
 
 
-@router.post("/parse-code", response_model=BlockParsedResponse)
-def parse_code_snippet(
-    req: CodeUploadRequest,
-    service: Annotated[BlockService, Depends()],
-) -> BlockParsedResponse:
-    """
-    Parse Python code string without saving to DB.
-    Useful for live preview and validation in upload modal.
-    """
-    return service.parse_python_code(req.code, req.file_name)
+# @router.post("/parse-code", response_model=BlockParsedResponse)
+# def parse_code_snippet(
+#     req: CodeUploadRequest,
+#     service: Annotated[BlockService, Depends()],
+# ) -> BlockParsedResponse:
+#     """
+#     Parse Python code string without saving to DB.
+#     Useful for live preview and validation in upload modal.
+#     """
+#     return service.parse_python_code(req.code, req.file_name)
 
 
 @router.post("/create", response_model=BlockDto)
-def save_created_block(
-    block_create: BlockCreate,
+def create_block(
+    block_create: BlockDto,
     service: Annotated[BlockService, Depends()],
 ) -> BlockDto:
-    """Create and persist a new block with code and metadata."""
-    return service.save_block(block_create)
+    return service.save(block_create)
 
 
 @router.post("/validate")
 def validate_block(
-    block_create: BlockCreate,
+    block_create: BlockDto,
     service: Annotated[BlockService, Depends()],
 ):
-    """Validate structure of python block code."""
-    service.validate_block(block_create)
+    service.validate(block_create)
     return {"ok": True}
-
-
-@router.get("/types", response_model=list[TypeDto])
-def get_block_types(
-    service: Annotated[BlockService, Depends()],
-) -> list[TypeDto]:
-    return service.get_type_dtos()

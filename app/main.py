@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import URL
+import uvicorn
 
 from app.api.router import api_router
 from app.config import get_settings
@@ -63,5 +64,12 @@ def create_app() -> FastAPI:
     app.include_router(api_router)
     return app
 
-
-app = create_app()
+if __name__ == "__main__":
+    uvicorn.run(
+        "app.main:create_app",
+        factory=True,
+        host="0.0.0.0",
+        port=8000,
+        log_level="debug",
+        reload=True,
+    )
