@@ -1,21 +1,25 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import AppLayout from './components/AppLayout.jsx'
-import DashboardPage from './pages/DashboardPage.jsx'
-import ProjectPage from './pages/ProjectPage.jsx'
-import BlocksPage from './pages/BlocksPage.jsx'
-import CreateBlock from './pages/CreateBlock.jsx'
-import DataBlock from './pages/DataBlock.jsx'
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import AppLayout from "./components/AppLayout.jsx";
+import DashboardPage from "./pages/DashboardPage.jsx";
+import ProjectPage from "./pages/ProjectPage.jsx";
+import BlocksPage from "./pages/BlocksPage.jsx";
+import CreateBlock from "./pages/CreateBlockPage.jsx";
+import DataBlock from "./pages/DataBlock.jsx";
 
+import { lazy } from "react";
+
+const CreateProjectPage = lazy(() => import("./pages/CreateProjectPage.jsx"));
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="projects" element={<ProjectPage />} />
           <Route path="blocks" element={<BlocksPage />} />
           <Route path="blocks/new" element={<CreateBlock />} />
+          <Route path="projects/new" element={<CreateProjectPage />} />
+          <Route path="projects/:id" element={<CreateProjectPage />} />          
           <Route path="blocks/data" element={<DataBlock />} />
         </Route>
 
@@ -26,5 +30,5 @@ export default function App() {
         */}
       </Routes>
     </BrowserRouter>
-  )
+  );
 }

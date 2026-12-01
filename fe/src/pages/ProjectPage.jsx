@@ -7,6 +7,7 @@
 // ProjectPage.jsx
 import { useState } from 'react';
 import { Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const mockProjects = [
   { name: 'CIFAR-10 Classifier', modality: 'Image', lastRun: 'skip-v2', status: 'Training', bestResult: 'val/acc 74.1%', updated: '2 min ago' },
@@ -41,11 +42,13 @@ export default function ProjectPage() {
       <div className="flex justify-between items-start mb-6">
         <div>
           <h1 className="text-[26px] font-semibold">Projects</h1>
-          <p className="text-sm text-gray-500 mt-1">Each project is one trainer. Its runs and files are saved inside it.</p>
+          <p className="text-sm text-gray-500 mt-1">
+            Each project is one trainer. Its runs and files are saved inside it.
+          </p>
         </div>
-        <button className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-md text-sm font-medium">
+        <Link to = "/projects/new" className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-md text-sm font-medium">
           + New project
-        </button>
+        </Link>
       </div>
 
       {/* Toolbar */}
@@ -61,7 +64,9 @@ export default function ProjectPage() {
           />
         </div>
         <div className="flex items-center gap-2 border border-gray-200 rounded-md px-3 py-2 bg-white">
-          <span className="text-sm text-gray-600 whitespace-nowrap">Modality</span>
+          <span className="text-sm text-gray-600 whitespace-nowrap">
+            Modality
+          </span>
           <select
             value={modality}
             onChange={(e) => setModality(e.target.value)}
@@ -92,17 +97,24 @@ export default function ProjectPage() {
             {filteredProjects.length > 0 ? (
               filteredProjects.map((p, idx) => (
                 <tr key={idx} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 font-medium text-gray-900">{p.name}</td>
+                  <td className="px-6 py-4 font-medium text-gray-900">
+                    {p.name}
+                  </td>
                   <td className="px-6 py-4 text-gray-600">{p.modality}</td>
                   <td className="px-6 py-4 text-gray-600">{p.lastRun}</td>
-                  <td className="px-6 py-4"><StatusBadge status={p.status} /></td>
+                  <td className="px-6 py-4">
+                    <StatusBadge status={p.status} />
+                  </td>
                   <td className="px-6 py-4 text-gray-600">{p.bestResult}</td>
                   <td className="px-6 py-4 text-gray-500">{p.updated}</td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={6} className="px-6 py-10 text-center text-gray-400">
+                <td
+                  colSpan={6}
+                  className="px-6 py-10 text-center text-gray-400"
+                >
                   No projects match your filters.
                 </td>
               </tr>
@@ -114,13 +126,18 @@ export default function ProjectPage() {
       {/* Start a new project */}
       <div className="bg-white border border-gray-200 rounded-lg p-6 flex justify-between items-center">
         <div>
-          <h2 className="text-base font-semibold text-gray-900">Start a new project</h2>
-          <p className="text-sm text-gray-500 mt-1">Give it a name and an empty trainer canvas opens. Start with a data block and end with a loss block.</p>
+          <h2 className="text-base font-semibold text-gray-900">
+            Start a new project
+          </h2>
+          <p className="text-sm text-gray-500 mt-1">
+            Give it a name and an empty trainer canvas opens. Start with a data
+            block and end with a loss block.
+          </p>
         </div>
         <div className="flex items-center gap-3">
-          <input 
-            type="text" 
-            placeholder="e.g. Audio Classifier" 
+          <input
+            type="text"
+            placeholder="e.g. Audio Classifier"
             className="border border-gray-200 rounded-md px-3 py-2 text-sm w-64 focus:outline-none focus:ring-1 focus:ring-emerald-500"
           />
           <button className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-md text-sm font-medium">
