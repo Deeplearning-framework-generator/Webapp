@@ -24,3 +24,7 @@ class BaseRepository(Generic[ModelT]):
 
     def delete(self, obj: ModelT) -> None:
         self.db.delete(obj)
+    
+    def find_one(self, *conditions) -> ModelT | None:
+        stmt = select(self.model).where(*conditions)
+        return self.db.scalars(stmt).first()

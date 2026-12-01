@@ -1,0 +1,33 @@
+---
+id: 64628c5d-debe-43b5-b612-1fad78d01b1b
+---
+erDiagram
+    BLOCKS ||--o{ BLOCK_VERSIONS : has
+    BLOCKS |o--o{ BLOCKS : root_of
+    BLOCK_VERSIONS ||--o{ BLOCK_LINKS : "is parent in"
+    BLOCK_VERSIONS ||--o{ BLOCK_LINKS : "is child in"
+
+    BLOCKS {
+        int id PK
+        string registry_name UK
+        string name
+        string source
+        int root_id FK
+    }
+    BLOCK_VERSIONS {
+        int id PK
+        int block_id FK
+        string label
+        text code
+        jsonb inputs
+        jsonb outputs
+        jsonb params
+        jsonb required_methods
+    }
+    BLOCK_LINKS {
+        int parent_version_id PK,FK
+        int child_version_id PK,FK
+        string kind
+        string slot_name
+        int position
+    }
